@@ -1,0 +1,225 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Onest", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Unbounded", "Onest", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* поверхности и текст — переопределяются темой из редактора */
+  --color-paper: #f4f2ec;
+  --color-paper-2: #ebe8df;
+  --color-card: #ffffff;
+  --color-ink: #121215;
+  --color-onbrand: #121215;
+  --color-panel: #121215;
+  --color-panel-2: #1a1a1f;
+  --color-panel-3: #26262d;
+  --color-brand: #ffc61a;
+  --color-brand-2: #ffd84d;
+  --color-brand-deep: #e0a800;
+
+  --shadow-card: 0 1px 2px rgba(18, 18, 21, 0.05), 0 8px 24px -12px rgba(18, 18, 21, 0.18);
+  --shadow-lift: 0 2px 4px rgba(18, 18, 21, 0.06), 0 20px 44px -18px rgba(18, 18, 21, 0.28);
+}
+
+:root {
+  --marquee-duration: 28s;
+  --texture-alpha: 0.055;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+::selection {
+  background: var(--color-brand);
+  color: var(--color-onbrand);
+}
+
+/* ---------- scrollbars ---------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-ink) 22%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-ink) 22%, transparent);
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- textures ---------- */
+.grid-texture {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, calc(var(--texture-alpha) + 0.03)) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, calc(var(--texture-alpha) + 0.03)) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+.grid-texture-light {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-ink) 7%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+html[data-texture="dots"] .grid-texture {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.13) 1.5px, transparent 1.5px);
+  background-size: 22px 22px;
+}
+html[data-texture="dots"] .grid-texture-light {
+  background-image: radial-gradient(color-mix(in srgb, var(--color-ink) 13%, transparent) 1.5px, transparent 1.5px);
+  background-size: 22px 22px;
+}
+html[data-texture="diag"] .grid-texture {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.07) 0 1px,
+    transparent 1px 14px
+  );
+  background-size: auto;
+}
+html[data-texture="diag"] .grid-texture-light {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--color-ink) 8%, transparent) 0 1px,
+    transparent 1px 14px
+  );
+  background-size: auto;
+}
+html[data-texture="none"] .grid-texture,
+html[data-texture="none"] .grid-texture-light {
+  background-image: none;
+}
+
+.noise::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+html[data-noise="off"] .noise::after {
+  display: none;
+}
+
+/* ---------- marker highlight ---------- */
+.hl {
+  background-image: linear-gradient(100deg, transparent 0.5%, var(--color-brand) 3%, var(--color-brand) 97%, transparent 98.5%);
+  background-repeat: no-repeat;
+  background-size: 100% 46%;
+  background-position: 0 78%;
+  padding: 0 0.12em;
+}
+
+/* ---------- kbd ---------- */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.72em;
+  font-weight: 600;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-ink) 20%, transparent);
+  border-bottom-width: 2px;
+  background: var(--color-card);
+  color: color-mix(in srgb, var(--color-ink) 78%, transparent);
+  white-space: nowrap;
+}
+.kbd-dark {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.09);
+  color: #efeede;
+}
+
+/* ---------- marquee ---------- */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.animate-marquee {
+  animation: marquee var(--marquee-duration, 28s) linear infinite;
+}
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0) rotate(-0.5deg); }
+  50% { transform: translateY(-14px) rotate(0.5deg); }
+}
+.animate-floaty {
+  animation: floaty 7s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.animate-pulse-dot {
+  animation: pulse-dot 1.8s ease-in-out infinite;
+}
+
+/* ---------- макет окна 1С (всегда «светлый скриншот» программы) ---------- */
+.mock-titlebar {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-brand) 78%, #fff) 0%, var(--color-brand) 55%, var(--color-brand) 100%);
+}
+.mock-input {
+  background: #fff;
+  border: 1px solid #c8c4b8;
+  border-radius: 4px;
+}
+/* макет окна 1С — всегда «светлый скриншот» программы */
+.mock-window {
+  color-scheme: light;
+}
+
+/* ---------- поля форм редактора ---------- */
+.input {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--color-ink) 15%, transparent);
+  background: var(--color-card);
+  padding: 0.625rem 0.875rem;
+  font-size: 13.5px;
+  color: var(--color-ink);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.input:focus {
+  border-color: color-mix(in srgb, var(--color-brand-deep) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 40%, transparent);
+}
+
+/* ---------- focus ---------- */
+:focus-visible {
+  outline: 2px solid var(--color-brand-deep);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---------- print ---------- */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  main {
+    margin-left: 0 !important;
+  }
+}
