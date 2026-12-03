@@ -232,25 +232,25 @@ try {
   check("Заголовок обновился на странице", document.body.textContent.includes("Книга сотрудника"));
   check("Модалка закрылась", !document.body.textContent.includes("Заголовок — первая строка"));
 
-  // 3. Переходим в раздел «Приказы» и правим шаг
+  // 3. Переходим в раздел приказов и правим шаг
   const sidebar = all("aside")[0];
-  await click(btn("Приказы", sidebar));
+  await click(btn("Студенческий состав и приказы", sidebar));
   await wait();
-  check("Открылся раздел «Приказы»", document.body.textContent.includes("Виды приказов и журнал"));
-  const stepCard = [...document.querySelectorAll("h3")].find((e) => e.textContent === "Создайте документ")?.closest("div");
+  check("Открылся раздел приказов", document.body.textContent.includes("Создание и заполнение приказа"));
+  const stepCard = [...document.querySelectorAll("h3")].find((e) => e.textContent === "Найдите исходный приказ или создайте новый")?.closest("div");
   await click(btn("Изменить", stepCard));
   check("Открылась модалка шага", document.body.textContent.includes("Редактирование шага"));
   await act(async () => setInput(field("Заголовок шага"), "Создайте приказ о зачислении"));
   await click(top("Сохранить"));
-  const sec4 = saved().sections.find((s) => s.id === "orders");
-  check("Шаг изменён", sec4.blocks[1].steps[0].title === "Создайте приказ о зачислении", sec4.blocks[1].steps[0].title);
+  const orderSection = () => saved().sections.find((s) => s.id === "student-orders");
+  check("Шаг изменён", orderSection().blocks[1].steps[0].title === "Создайте приказ о зачислении");
   check("Текст шага обновился на странице", document.body.textContent.includes("Создайте приказ о зачислении"));
 
   // 4. Блок: добавляем шаг через модалку блока
-  const blockHeading = [...document.querySelectorAll("h2")].find((e) => e.textContent === "Пошагово: приказ о зачислении")?.parentElement;
+  const blockHeading = [...document.querySelectorAll("h2")].find((e) => e.textContent === "Создание и заполнение приказа")?.parentElement;
   await click(btn("Изменить", blockHeading));
   check("Открылась модалка блока", document.body.textContent.includes("Редактирование блока"));
-  const stepsBefore = sec4.blocks[1].steps.length;
+  const stepsBefore = orderSection().blocks[1].steps.length;
   await click(top("Добавить шаг"));
   // правим новый шаг во вложенной модалке
   await click(all("button[title='Редактировать шаг']").at(-1));
@@ -259,7 +259,7 @@ try {
   await click(top("Сохранить"));
   check("Вложенная модалка закрылась", !document.body.textContent.includes("Редактирование шага"));
   await click(top("Сохранить"));
-  const stepsAfter = saved().sections.find((s) => s.id === "orders").blocks[1].steps.length;
+  const stepsAfter = orderSection().blocks[1].steps.length;
   check("Шаг добавлен в блок", stepsAfter === stepsBefore + 1, `${stepsBefore} → ${stepsAfter}`);
 
   // 5. Escape закрывает только верхнюю модалку
@@ -280,7 +280,7 @@ try {
   await click(step2.querySelector("button[title='Удалить']"));
   check("Появилось подтверждение удаления", document.body.textContent.includes("Удалить шаг?"));
   await click(btn("Удалить", all("form")[0]));
-  const afterDelete = saved().sections.find((s) => s.id === "orders").blocks[1].steps.length;
+  const afterDelete = orderSection().blocks[1].steps.length;
   check("Шаг удалён", afterDelete === stepsBefore, String(afterDelete));
 
   // 7. Добавление раздела
@@ -307,31 +307,25 @@ try {
   await click(top("Сохранить"));
   check("Термин добавлен", saved().glossary.some((g) => g.term === "Тестовый термин"));
 
-  // 10. Редактор макета окна
-  await click(btn("Приказы", all("aside")[0]));
+  // 10. Добавление иллюстрации к новому шагу руководства
+  await click(btn("Студенческий состав и приказы", all("aside")[0]));
   await wait();
-  const mockStep = [...document.querySelectorAll("h3")].find((e) => e.textContent === "Заполните табличную часть")?.closest("div");
-  await click(btn("Макет", mockStep));
+  const mockStep = [...document.querySelectorAll("h3")].find((e) => e.textContent === "Соберите список обучающихся")?.closest("div");
+  await click(btn("Изменить", mockStep));
+  const mocksBefore = Object.keys(saved().mocks).length;
+  await click(top("Создать макет"));
+  check("Создан новый макет из шага", Object.keys(saved().mocks).length === mocksBefore + 1);
   check("Открылся редактор макета", document.body.textContent.includes("Редактирование макета окна"));
   check("Есть предпросмотр макета", document.body.textContent.includes("Предпросмотр"));
   await act(async () => setInput(field("Заголовок окна"), "Приказ о зачислении (тест)"));
   await click(top("Сохранить"));
-  check("Заголовок макета сохранён", saved().mocks.orderForm.title === "Приказ о зачислении (тест)", saved().mocks.orderForm.title);
-
-  // 11. Создание нового макета из шага
-  await click(btn("Изменить", mockStep));
-  // сначала снимаем текущий макет, чтобы появилась кнопка создания нового
-  const mockSelect = all("form select")[0];
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(w.HTMLSelectElement.prototype, "value").set.call(mockSelect, "");
-    mockSelect.dispatchEvent(new w.Event("change", { bubbles: true }));
-  });
-  await click(top("Создать макет"));
-  check("Создан новый макет и открыт его редактор", Object.keys(saved().mocks).length === 9);
-  await click(top("Отмена"));
   await click(top("Сохранить"));
-  const newMockStep = saved().sections.find((s) => s.id === "orders").blocks[1].steps.find((st) => st.title === "Заполните табличную часть");
-  check("Новый макет привязан к шагу", !!newMockStep.mock && saved().mocks[newMockStep.mock]?.title === "Новый макет", String(newMockStep.mock));
+  const newMockStep = orderSection().blocks[1].steps.find((st) => st.title === "Соберите список обучающихся");
+  check("Новый макет привязан к шагу", !!newMockStep.mock
+    && saved().mocks[newMockStep.mock]?.title === "Приказ о зачислении (тест)");
+  await click(btn("Макет", mockStep));
+  check("Редактор открывается из нового раздела", document.body.textContent.includes("Скриншот 1С"));
+  await click(top("Отмена"));
 
   // 12. Импорт JSON через управление содержанием
   await click(btn("Экспорт / импорт"));
@@ -341,10 +335,14 @@ try {
   check("Импорт заменил содержание", saved().sections.length === 1 && saved().sections[0].title === "Импортированный раздел");
   check("Недостающие поля взяты из эталона", Array.isArray(saved().glossary) && saved().glossary.length === 20);
 
-  // 13. Тест: добавление вопроса
   await click(btn("Экспорт / импорт"));
-  await click(btn("Отменить правки в черновике"));
-  await click(top("Отменить правки"));
+  await click(btn("Обновить разделы по руководству"));
+  await click(top("Обновить разделы"));
+  check("Обновление формирует черновик с семью главами", saved().sections.length === 8
+    && saved().sections[0].id === "start" && saved().sections.at(-1).id === "diplomas"
+    && row.content === null);
+
+  // 13. Тест: добавление вопроса
   await click(btn("Тест", all("aside")[0]));
   await wait();
   await click(btn("Добавить вопрос"));
@@ -382,7 +380,7 @@ try {
 
   // Ошибка сети оставляет черновик открытым. Успешная публикация завершает сеанс.
   const dataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0c0AAAAASUVORK5CYII=";
-  await act(async () => app.update((draft) => { draft.mocks.orderForm.screenshot = { dataUrl }; }));
+  await act(async () => app.update((draft) => { draft.mocks.desktop.screenshot = { dataUrl }; }));
   check("До публикации скриншот остался в черновике", row.content === null && screenshots.size === 0);
 
   const publishDraft = async () => {
@@ -394,7 +392,7 @@ try {
   failUpload = true;
   await publishDraft();
   check("Ошибка загрузки скриншота сохранила черновик",
-    row.content === null && saved().mocks.orderForm.screenshot.dataUrl === dataUrl
+    row.content === null && saved().mocks.desktop.screenshot.dataUrl === dataUrl
     && document.body.textContent.includes("Не удалось загрузить скриншот"));
 
   failUpload = false;
@@ -407,7 +405,7 @@ try {
   await publishDraft();
   check("Тема и настройки главной опубликованы одной версией",
     row.revision === 1 && row.content.theme.name === "Кобальт" && row.content.home.ticker === false);
-  const image = row.content.mocks.orderForm.screenshot;
+  const image = row.content.mocks.desktop.screenshot;
   check("Повторная публикация использовала уже загруженный файл",
     screenshots.size === 1 && screenshots.has(image.path) && !("dataUrl" in image));
   check("Публикация завершила сеанс", signOuts === 1 && !btn("Оформление") && !btn("Опубликовать и выйти"));

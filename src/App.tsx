@@ -9,6 +9,7 @@ import SectionPage from "./components/SectionPage";
 import { GlossaryPage, HotkeysPage, FaqPage, ChecklistPage, QuizPage } from "./components/Extras";
 import DeployPage from "./components/DeployPage";
 import { defaultBrand } from "./data/content";
+import { hasManualChapters } from "./data/chapters";
 import { ConfirmProvider, useConfirm } from "./components/editor/EditorModal";
 import { ManageModal } from "./components/editor/ManageModal";
 import { FooterEditor } from "./components/editor/editors";
@@ -30,10 +31,13 @@ const serviceTitles: Record<string, string> = {
   glossary: "Глоссарий",
   hotkeys: "Шпаргалка по клавишам",
   faq: "Частые вопросы",
-  checklist: "Чек-лист первой недели",
+  checklist: "Чек-лист практики",
   quiz: "Тест для самопроверки",
   deploy: "Публикация на GitHub Pages",
 };
+
+const oldChecklistKey = "dekanat-checklist";
+const manualChecklistKey = "dekanat-checklist-tom3";
 
 export default function App() {
   return (
@@ -63,15 +67,20 @@ export function Shell() {
   const [footerEditing, setFooterEditing] = useState(false);
   const [autoEdit, setAutoEdit] = useState<string | null>(null);
   const [read, setRead] = useState<string[]>(() => load("dekanat-read", []));
-  const [checked, setChecked] = useState<number[]>(() => load("dekanat-checklist", []));
+  const [checklists, setChecklists] = useState<Record<string, number[]>>(() => ({
+    [oldChecklistKey]: load(oldChecklistKey, []),
+    [manualChecklistKey]: load(manualChecklistKey, []),
+  }));
+  const checklistKey = hasManualChapters(sections) ? manualChecklistKey : oldChecklistKey;
+  const checked = checklists[checklistKey];
 
   useEffect(() => {
     localStorage.setItem("dekanat-read", JSON.stringify(read));
   }, [read]);
 
   useEffect(() => {
-    localStorage.setItem("dekanat-checklist", JSON.stringify(checked));
-  }, [checked]);
+    localStorage.setItem(checklistKey, JSON.stringify(checked));
+  }, [checklistKey, checked]);
 
   const openGate = useCallback(() => {
     if (!editMode) {
@@ -153,8 +162,14 @@ export function Shell() {
   }, []);
 
   const toggleCheck = useCallback((i: number) => {
-    setChecked((c) => (c.includes(i) ? c.filter((x) => x !== i) : [...c, i]));
-  }, []);
+    setChecklists((current) => {
+      const entries = current[checklistKey];
+      return {
+        ...current,
+        [checklistKey]: entries.includes(i) ? entries.filter((entry) => entry !== i) : [...entries, i],
+      };
+    });
+  }, [checklistKey]);
 
   const handleAddSection = useCallback((id: string) => {
     setPage(id);
@@ -327,9 +342,10 @@ export function Shell() {
             {page === "hotkeys" && <HotkeysPage />}
             {page === "faq" && <FaqPage />}
             {page === "checklist" && (
-              <ChecklistPage checked={safeChecked} onToggle={toggleCheck} onReset={() => setChecked([])} />
+              <ChecklistPage checked={safeChecked} onToggle={toggleCheck}
+                onReset={() => setChecklists((current) => ({ ...current, [checklistKey]: [] }))} />
             )}
-            {page === "quiz" && <QuizPage />}
+            {page === "quiz" && <QuizPage key={checklistKey} />}
             {page === "deploy" && editMode && <DeployPage />}
 
             {/* footer */}

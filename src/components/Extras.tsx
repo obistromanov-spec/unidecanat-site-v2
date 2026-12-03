@@ -458,7 +458,7 @@ export function ChecklistPage({
       <PageHead
         icon={ListChecks}
         kicker="Сервис"
-        title={content.services.find((s) => s.id === "checklist")?.title ?? "Чек-лист первой недели"}
+        title={content.services.find((s) => s.id === "checklist")?.title ?? "Чек-лист практики"}
         desc={
           content.services.find((s) => s.id === "checklist")?.desc ??
           "Конкретные дела, после которых система перестанет быть страшной."
@@ -469,7 +469,7 @@ export function ChecklistPage({
         <Reveal>
           <div className="rounded-2xl border border-ink/10 bg-card p-6 shadow-card">
             <div className="mb-2 flex items-baseline justify-between">
-              <span className="font-display text-[14px] font-bold">Прогресс недели</span>
+              <span className="font-display text-[14px] font-bold">Выполнено</span>
               <span className="font-mono text-[12px] font-bold text-ink/60">
                 {checked.length}/{checklist.length} · {pct}%
               </span>
@@ -484,7 +484,7 @@ export function ChecklistPage({
             {pct === 100 && checklist.length > 0 && (
               <p className="mt-3 flex items-center gap-2 text-[13px] font-semibold text-ink">
                 <Trophy size={15} className="text-brand-deep" />
-                Неделя прожита не зря — вы готовы к самостоятельной работе!
+                Все пункты отмечены.
               </p>
             )}
           </div>

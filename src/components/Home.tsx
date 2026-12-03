@@ -55,6 +55,7 @@ export default function Home({ read, onNavigate, onSearch, onAddSection }: Props
   // макет на первом экране: если «Рабочий стол» удалён — берём первый доступный
   const heroMockKey = mocks.desktop ? "desktop" : Object.keys(mocks)[0];
   const heroMock = mocks[heroMockKey];
+  const orders = sections.find(({ id }) => id === "student-orders" || id === "orders");
 
   const totalBlocks = sections.reduce((a, s) => a + s.blocks.length, 0);
   const totalSteps = sections.reduce(
@@ -271,8 +272,7 @@ export default function Home({ read, onNavigate, onSearch, onAddSection }: Props
           </Reveal>
           <Reveal delay={0.05}>
             <h2 className="mt-6 max-w-2xl font-display text-[clamp(1.5rem,3.2vw,2.3rem)] font-bold leading-tight">
-              {sections.length === 8 ? "Восемь разделов" : `${sections.length} разделов`} — от входа в систему{" "}
-              <span className="hl">до закрытия сессии</span>
+              Разделы учебного пособия
             </h2>
           </Reveal>
 
@@ -395,14 +395,15 @@ export default function Home({ read, onNavigate, onSearch, onAddSection }: Props
                 {philosophy.quote}
               </p>
               <p className="mt-4 text-[12.5px] leading-relaxed text-white/50">{philosophy.note}</p>
-              <button
-                onClick={() => onNavigate("orders")}
-                className="group mt-6 flex items-center gap-2 text-[13px] font-bold text-brand transition-colors hover:text-brand-2"
-              >
-                <MousePointerClick size={15} />
-                {philosophy.linkLabel}
-                <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
-              </button>
+              {orders && (
+                <button
+                  onClick={() => onNavigate(orders.id)}
+                  className="group mt-6 flex items-center gap-2 text-[13px] font-bold text-brand transition-colors hover:text-brand-2"
+                >
+                  <MousePointerClick size={15} />
+                  {philosophy.linkLabel}
+                </button>
+              )}
             </div>
           </Reveal>
         </div>

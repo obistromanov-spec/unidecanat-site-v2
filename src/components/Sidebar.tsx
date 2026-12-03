@@ -112,7 +112,7 @@ export default function Sidebar({ page, read, onNavigate, onAddSection, onGate }
             >
               <button onClick={() => onNavigate(s.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                 <span className={`font-mono text-[10px] font-bold ${active ? "text-ink/60" : "text-brand/70"}`}>{s.num}</span>
-                <span className={`flex-1 truncate text-[13px] ${active ? "font-semibold" : ""}`}>{s.title}</span>
+                <span className={`min-w-0 flex-1 break-words text-[13px] leading-snug ${active ? "font-semibold" : ""}`}>{s.title}</span>
                 {done ? (
                   <span className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full ${active ? "bg-ink text-brand" : "bg-brand text-onbrand"}`}>
                     <Check size={11} strokeWidth={3} />

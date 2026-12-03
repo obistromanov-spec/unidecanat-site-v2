@@ -77,6 +77,8 @@ export default function SectionPage({ section, read, onNavigate, onToggleRead, a
     setBlockEditing(id);
   };
 
+  const topicId = (id: string) => `topic-${section.id}-${id}`;
+
   return (
     <div>
       {/* progress bar */}
@@ -105,7 +107,7 @@ export default function SectionPage({ section, read, onNavigate, onToggleRead, a
                 <Clock size={11} /> {section.minutes} мин
               </span>
               <span className="flex items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/60">
-                <ListChecks size={11} /> {section.blocks.length} темы
+                <ListChecks size={11} /> Темы: {section.blocks.length}
               </span>
               {hot && (
                 <span className="rounded-lg bg-brand/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-brand ring-1 ring-brand/40">
@@ -140,6 +142,25 @@ export default function SectionPage({ section, read, onNavigate, onToggleRead, a
 
       {/* content */}
       <div className="mx-auto max-w-4xl px-5 py-12 sm:px-8">
+        {section.blocks.length > 4 && (
+          <nav aria-label="Темы раздела" className="mb-12 rounded-2xl border border-ink/10 bg-card px-5 py-4 shadow-card sm:px-6">
+            <h2 className="font-display text-base font-bold text-ink">Темы раздела</h2>
+            <ul className="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+              {section.blocks.map((block) => (
+                <li key={block.id}>
+                  <button type="button" className="rounded px-1 py-1.5 text-left text-sm text-ink/80 hover:bg-brand/15"
+                    onClick={() => {
+                      const heading = document.getElementById(topicId(block.id));
+                      heading?.scrollIntoView();
+                      heading?.focus({ preventScroll: true });
+                    }}>
+                    {block.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
         {section.blocks.length === 0 && (
           <p className="rounded-2xl border border-dashed border-ink/20 p-8 text-center text-[13.5px] text-ink/50">
             В этом разделе пока нет блоков. Добавьте первый — кнопка ниже.
@@ -153,7 +174,8 @@ export default function SectionPage({ section, read, onNavigate, onToggleRead, a
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-panel font-mono text-[12px] font-bold text-brand">
                 {section.num}.{bi + 1}
               </span>
-              <h2 className="min-w-0 flex-1 font-display text-[clamp(1.1rem,2.4vw,1.5rem)] font-bold leading-tight">
+              <h2 id={topicId(block.id)} tabIndex={-1}
+                className={`min-w-0 flex-1 font-display text-[clamp(1.1rem,2.4vw,1.5rem)] font-bold leading-tight ${editMode ? "scroll-mt-64" : "scroll-mt-24"}`}>
                 {block.title}
               </h2>
               {editMode && (

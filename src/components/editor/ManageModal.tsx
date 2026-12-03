@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { readGuideContent } from "../../store/contentSchema";
 import { makeGuideBackup } from "../../store/remote";
+import { withManualCurriculum } from "../../store/curriculum";
+import { hasManualChapters } from "../../data/chapters";
 import { useApp } from "../../store/app";
 import { ops } from "../../store/ops";
 import { EditorModal, useConfirm } from "./EditorModal";
@@ -106,6 +108,18 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const upgradeCurriculum = async () => {
+    const ok = await confirm({
+      title: "Собрать черновик по руководству?",
+      text: "В черновик войдут текущий раздел «Начало работы» и семь новых разделов по тому 3. Справочные страницы и тест тоже обновятся.",
+      confirmLabel: "Обновить разделы",
+    });
+    if (ok) {
+      replace(withManualCurriculum(content));
+      onClose();
+    }
+  };
+
   const cleanup = async () => {
     const ok = await confirm({
       title: "Удалить неиспользуемые макеты?",
@@ -151,6 +165,18 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </div>
+
+      {!hasManualChapters(content.sections) && (
+        <div className="space-y-2 rounded-xl border border-brand-deep/40 bg-brand/10 p-4">
+          <p className="text-sm font-bold text-ink">Новые разделы по тому 3</p>
+          <p className="text-sm leading-relaxed text-ink/70">
+            Добавьте главы 1, 2, 3, 4, 6, 8 и 9 в черновик. Затем проверьте содержание и опубликуйте правки.
+          </p>
+          <button type="button" className={btn} onClick={upgradeCurriculum} disabled={exporting}>
+            Обновить разделы по руководству
+          </button>
+        </div>
+      )}
 
       {/* export */}
       <div>
