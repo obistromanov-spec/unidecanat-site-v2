@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import type {
   Block,
@@ -33,7 +33,9 @@ import {
 } from "./Fields";
 import { useApp } from "../../store/app";
 import { arr, blankMock, ops, uid } from "../../store/ops";
+import { encodeScreenshot } from "../../store/screenshots";
 import MockWindow from "../MockWindow";
+import { ScreenshotField } from "./ScreenshotField";
 
 // ===========================================================================
 // ШАГ
@@ -109,7 +111,7 @@ export function StepEditor({
         <Field label="Важно" hint="Необязательно. Красное предупреждение о типичной ошибке.">
           <TextArea value={warn} onChange={setWarn} rows={2} />
         </Field>
-        <Field label="Макет окна 1С" hint="Схематичная иллюстрация интерфейса под текстом шага.">
+        <Field label="Иллюстрация окна 1С" hint="В настройках макета можно вставить скриншот.">
           <div className="flex flex-col gap-2 sm:flex-row">
             <div className="flex-1">
               <SelectInput value={mock} onChange={setMock} options={mockOptions} />
@@ -469,8 +471,33 @@ export function MockEditor({ mockKey, onClose }: { mockKey: string; onClose: () 
   const confirm = useConfirm();
   const spec = content.mocks[mockKey];
   const [draft, setDraft] = useState<MockSpec>(() => structuredClone(spec ?? blankMock()));
+  const readingScreenshot = useRef(false);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imageError, setImageError] = useState("");
 
   const patch = (p: Partial<MockSpec>) => setDraft((d) => ({ ...d, ...p }));
+
+  const attachScreenshot = async (file: File) => {
+    if (readingScreenshot.current) return;
+    readingScreenshot.current = true;
+    setImageBusy(true);
+    setImageError("");
+    try {
+      patch({ screenshot: await encodeScreenshot(file, true) });
+    } catch (reason) {
+      setImageError(reason instanceof Error ? reason.message : "Не удалось открыть скриншот.");
+    } finally {
+      readingScreenshot.current = false;
+      setImageBusy(false);
+    }
+  };
+
+  const pasteScreenshot = (event: ClipboardEvent) => {
+    const file = Array.from(event.clipboardData?.files ?? []).find((item) => item.type.startsWith("image/"));
+    if (!file) return;
+    event.preventDefault();
+    void attachScreenshot(file);
+  };
 
   const changeKind = (kind: MockSpec["kind"]) =>
     setDraft((d) => {
@@ -512,25 +539,38 @@ export function MockEditor({ mockKey, onClose }: { mockKey: string; onClose: () 
   return (
     <EditorModal
       title="Редактирование макета окна"
-      subtitle="Схематичная иллюстрация интерфейса 1С"
+      subtitle="Иллюстрация окна 1С"
       size="xl"
       onClose={onClose}
       onSave={save}
+      onPaste={pasteScreenshot}
+      busy={imageBusy}
       extra={
         <button
           type="button"
           onClick={remove}
+          disabled={imageBusy}
           className="mr-auto rounded-xl border border-red-200 px-3.5 py-2.5 text-[12.5px] font-semibold text-red-600 transition-colors hover:bg-red-50"
         >
           Удалить макет
         </button>
       }
     >
+      <ScreenshotField
+        attached={Boolean(draft.screenshot)}
+        busy={imageBusy}
+        error={imageError}
+        onSelect={attachScreenshot}
+        onRemove={() => {
+          setImageError("");
+          patch({ screenshot: undefined });
+        }}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Заголовок окна" required>
           <TextInput value={draft.title} onChange={(v) => patch({ title: v })} />
         </Field>
-        <Field label="Тип макета">
+        {!draft.screenshot && <Field label="Тип макета">
           <SelectInput
             value={draft.kind}
             onChange={(v) => changeKind(v as MockSpec["kind"])}
@@ -541,129 +581,133 @@ export function MockEditor({ mockKey, onClose }: { mockKey: string; onClose: () 
               { value: "report", label: "Отчёт" },
             ]}
           />
-        </Field>
+        </Field>}
       </div>
-      <Field label="Подпись под макетом">
+      <Field label={draft.screenshot ? "Подпись под скриншотом" : "Подпись под макетом"}>
         <TextInput value={draft.caption} onChange={(v) => patch({ caption: v })} />
       </Field>
-      <Field label="Строка состояния" hint="Необязательно. Текст в нижней полосе окна.">
-        <TextInput value={draft.status ?? ""} onChange={(v) => patch({ status: v })} />
-      </Field>
-
-      {draft.kind === "desktop" ? (
+      {!draft.screenshot && (
         <>
-          <Field label="Разделы на панели слева">
-            <StringList
-              values={draft.sections ?? []}
-              onChange={(v) => patch({ sections: v })}
-              placeholder="Название раздела"
-              addLabel="Добавить раздел"
-            />
-          </Field>
-          <Field label="Плитки команд">
-            <ObjectList<MockLink>
-              items={draft.links ?? []}
-              onChange={(v) => patch({ links: v })}
-              addLabel="Добавить плитку"
-              create={() => ({ icon: "FileText", label: "Новая команда" })}
-              schema={[
-                { key: "icon", label: "Иконка", type: "icon" },
-                { key: "label", label: "Название" },
-                { key: "badge", label: "Счётчик (необязательно)", placeholder: "12" },
-              ]}
-            />
-          </Field>
-        </>
-      ) : (
-        <>
-          <Field label="Панель команд (кнопки сверху)">
-            <ObjectList<MockToolbarItem>
-              items={draft.toolbar ?? []}
-              onChange={(v) => patch({ toolbar: v })}
-              addLabel="Добавить кнопку"
-              create={() => ({ icon: "Plus", label: "Кнопка" })}
-              schema={[
-                { key: "icon", label: "Иконка", type: "icon" },
-                { key: "label", label: "Название" },
-                { key: "accent", label: "Акцентная (жёлтая)", type: "bool" },
-              ]}
-            />
+          <Field label="Строка состояния" hint="Необязательно. Текст в нижней полосе окна.">
+            <TextInput value={draft.status ?? ""} onChange={(v) => patch({ status: v })} />
           </Field>
 
-          {draft.kind === "form" && (
-            <Field label="Вкладки формы">
-              <StringList
-                values={draft.tabs ?? []}
-                onChange={(v) => patch({ tabs: v })}
-                placeholder="Название вкладки"
-                addLabel="Добавить вкладку"
-              />
-            </Field>
-          )}
-
-          {draft.kind === "report" ? (
-            <Field label="Параметры отчёта">
-              <ObjectList<MockField>
-                items={draft.settings ?? []}
-                onChange={(v) => patch({ settings: v })}
-                addLabel="Добавить параметр"
-                create={() => ({ label: "Параметр", value: "" })}
-                schema={[
-                  { key: "label", label: "Название" },
-                  { key: "value", label: "Значение" },
-                  { key: "wide", label: "На всю ширину", type: "bool" },
-                ]}
-              />
-            </Field>
+          {draft.kind === "desktop" ? (
+            <>
+              <Field label="Разделы на панели слева">
+                <StringList
+                  values={draft.sections ?? []}
+                  onChange={(v) => patch({ sections: v })}
+                  placeholder="Название раздела"
+                  addLabel="Добавить раздел"
+                />
+              </Field>
+              <Field label="Плитки команд">
+                <ObjectList<MockLink>
+                  items={draft.links ?? []}
+                  onChange={(v) => patch({ links: v })}
+                  addLabel="Добавить плитку"
+                  create={() => ({ icon: "FileText", label: "Новая команда" })}
+                  schema={[
+                    { key: "icon", label: "Иконка", type: "icon" },
+                    { key: "label", label: "Название" },
+                    { key: "badge", label: "Счётчик (необязательно)", placeholder: "12" },
+                  ]}
+                />
+              </Field>
+            </>
           ) : (
-            <Field label="Поля шапки">
-              <ObjectList<MockField>
-                items={draft.fields ?? []}
-                onChange={(v) => patch({ fields: v })}
-                addLabel="Добавить поле"
-                create={() => ({ label: "Поле", value: "" })}
-                schema={[
-                  { key: "label", label: "Название" },
-                  { key: "value", label: "Значение" },
-                  { key: "wide", label: "На всю ширину", type: "bool" },
-                ]}
-              />
-            </Field>
-          )}
+            <>
+              <Field label="Панель команд (кнопки сверху)">
+                <ObjectList<MockToolbarItem>
+                  items={draft.toolbar ?? []}
+                  onChange={(v) => patch({ toolbar: v })}
+                  addLabel="Добавить кнопку"
+                  create={() => ({ icon: "Plus", label: "Кнопка" })}
+                  schema={[
+                    { key: "icon", label: "Иконка", type: "icon" },
+                    { key: "label", label: "Название" },
+                    { key: "accent", label: "Акцентная (жёлтая)", type: "bool" },
+                  ]}
+                />
+              </Field>
 
-          <Field label="Таблица">
-            {draft.table ? (
-              <div className="space-y-2">
-                <TableEditor table={draft.table} onChange={(t) => patch({ table: t })} />
-                <button
-                  type="button"
-                  onClick={() => patch({ table: undefined })}
-                  className="text-[12px] font-semibold text-red-600 hover:underline"
-                >
-                  Убрать таблицу
-                </button>
-              </div>
-            ) : (
-              <AddButton
-                onClick={() => patch({ table: { columns: ["Колонка 1", "Колонка 2"], rows: [["", ""]] } })}
-                label="Добавить таблицу"
-              />
-            )}
-          </Field>
+              {draft.kind === "form" && (
+                <Field label="Вкладки формы">
+                  <StringList
+                    values={draft.tabs ?? []}
+                    onChange={(v) => patch({ tabs: v })}
+                    placeholder="Название вкладки"
+                    addLabel="Добавить вкладку"
+                  />
+                </Field>
+              )}
 
-          {draft.kind === "form" && (
-            <Field label="Кнопки внизу формы">
-              <ObjectList<{ label: string; primary?: boolean }>
-                items={draft.actions ?? []}
-                onChange={(v) => patch({ actions: v })}
-                addLabel="Добавить кнопку"
-                create={() => ({ label: "Кнопка" })}
-                schema={[
-                  { key: "label", label: "Название" },
-                  { key: "primary", label: "Основная (жёлтая)", type: "bool" },
-                ]}
-              />
-            </Field>
+              {draft.kind === "report" ? (
+                <Field label="Параметры отчёта">
+                  <ObjectList<MockField>
+                    items={draft.settings ?? []}
+                    onChange={(v) => patch({ settings: v })}
+                    addLabel="Добавить параметр"
+                    create={() => ({ label: "Параметр", value: "" })}
+                    schema={[
+                      { key: "label", label: "Название" },
+                      { key: "value", label: "Значение" },
+                      { key: "wide", label: "На всю ширину", type: "bool" },
+                    ]}
+                  />
+                </Field>
+              ) : (
+                <Field label="Поля шапки">
+                  <ObjectList<MockField>
+                    items={draft.fields ?? []}
+                    onChange={(v) => patch({ fields: v })}
+                    addLabel="Добавить поле"
+                    create={() => ({ label: "Поле", value: "" })}
+                    schema={[
+                      { key: "label", label: "Название" },
+                      { key: "value", label: "Значение" },
+                      { key: "wide", label: "На всю ширину", type: "bool" },
+                    ]}
+                  />
+                </Field>
+              )}
+
+              <Field label="Таблица">
+                {draft.table ? (
+                  <div className="space-y-2">
+                    <TableEditor table={draft.table} onChange={(t) => patch({ table: t })} />
+                    <button
+                      type="button"
+                      onClick={() => patch({ table: undefined })}
+                      className="text-[12px] font-semibold text-red-600 hover:underline"
+                    >
+                      Убрать таблицу
+                    </button>
+                  </div>
+                ) : (
+                  <AddButton
+                    onClick={() => patch({ table: { columns: ["Колонка 1", "Колонка 2"], rows: [["", ""]] } })}
+                    label="Добавить таблицу"
+                  />
+                )}
+              </Field>
+
+              {draft.kind === "form" && (
+                <Field label="Кнопки внизу формы">
+                  <ObjectList<{ label: string; primary?: boolean }>
+                    items={draft.actions ?? []}
+                    onChange={(v) => patch({ actions: v })}
+                    addLabel="Добавить кнопку"
+                    create={() => ({ label: "Кнопка" })}
+                    schema={[
+                      { key: "label", label: "Название" },
+                      { key: "primary", label: "Основная (жёлтая)", type: "bool" },
+                    ]}
+                  />
+                </Field>
+              )}
+            </>
           )}
         </>
       )}

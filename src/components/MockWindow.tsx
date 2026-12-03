@@ -1,10 +1,12 @@
+import { useState } from "react";
 import {
   Plus, Check, Printer, Search, RefreshCw, Ellipsis, Save, ListPlus, UserPlus,
   FolderPlus, FileText, TableProperties, GraduationCap, Users, ChartColumn,
-  BookOpen, BadgeRussianRuble, Star, Minus, Square, X, ChevronRight,
+  BookOpen, BadgeRussianRuble, Star, Minus, Square, X, ChevronRight, Maximize2,
   type LucideIcon,
 } from "lucide-react";
-import type { MockSpec, MockField } from "../data/content";
+import type { MockSpec, MockField, Screenshot } from "../data/content";
+import { screenshotSource } from "../store/remote";
 
 const iconMap: Record<string, LucideIcon> = {
   Plus, Check, Printer, Search, RefreshCw, Ellipsis, Save, ListPlus, UserPlus,
@@ -168,7 +170,57 @@ function DesktopBody({ spec }: { spec: MockSpec }) {
   );
 }
 
+function ScreenshotWindow({ screenshot, title, caption, float }: {
+  screenshot: Screenshot;
+  title: string;
+  caption: string;
+  float: boolean;
+}) {
+  const source = screenshotSource(screenshot);
+  const [failedSource, setFailedSource] = useState<string>();
+  const showImage = source && source !== failedSource;
+
+  return (
+    <figure className={float ? "" : "my-6"}>
+      <div className="overflow-hidden rounded-xl border border-ink/15 bg-card shadow-card">
+        {showImage ? (
+          <img
+            src={source}
+            alt={title || "Скриншот окна 1С"}
+            loading={float || "dataUrl" in screenshot ? "eager" : "lazy"}
+            decoding="async"
+            className="block max-h-[34rem] w-full object-contain"
+            onError={() => setFailedSource(source)}
+          />
+        ) : (
+          <p role="status" className="px-4 py-6 text-center text-sm text-ink/65">
+            Не удалось загрузить скриншот.
+          </p>
+        )}
+      </div>
+      {(!float || "path" in screenshot) && (
+        <figcaption className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-0.5 text-xs">
+          {!float && <span className="text-ink/65">{caption}</span>}
+          {source && "path" in screenshot && (
+            <a href={source} target="_blank" rel="noopener noreferrer"
+              className={`no-print inline-flex items-center gap-1.5 font-semibold underline underline-offset-3 ${
+                float ? "text-white/80 hover:text-white" : "text-ink/75 hover:text-ink"
+              }`}>
+              <Maximize2 size={12} aria-hidden="true" />
+              Открыть в полном размере
+            </a>
+          )}
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
 export default function MockWindow({ spec, float = false }: { spec: MockSpec; float?: boolean }) {
+  if (spec.screenshot) {
+    return <ScreenshotWindow screenshot={spec.screenshot} title={spec.title} caption={spec.caption} float={float} />;
+  }
+
   return (
     <figure className={float ? "" : "my-6"}>
       <div className="mock-window overflow-hidden rounded-xl border border-black/15 bg-[#fbfaf5] shadow-[0_1px_2px_rgba(18,18,21,0.08),0_24px_48px_-20px_rgba(18,18,21,0.35)]">

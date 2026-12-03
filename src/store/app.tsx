@@ -41,7 +41,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const content = draft?.content ?? publication?.content ?? defaultContent;
   const editMode = draft !== null;
   const hasChanges = useMemo(
-    () => draft !== null && JSON.stringify(draft.content) !== JSON.stringify(draft.base.content),
+    () => draft !== null && (
+      Object.values(draft.content.mocks).some(({ screenshot }) => screenshot && "dataUrl" in screenshot)
+      || JSON.stringify(draft.content) !== JSON.stringify(draft.base.content)
+    ),
     [draft],
   );
 

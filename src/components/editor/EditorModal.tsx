@@ -16,11 +16,13 @@ import { Check, X } from "lucide-react";
 let modalStack: symbol[] = [];
 let lockCount = 0;
 
-function useModalBehavior(onClose: () => void) {
+function useModalBehavior(onClose: () => void, onPaste?: (event: ClipboardEvent) => void) {
   // актуальный обработчик храним в ref, чтобы эффект выполнялся один раз
   // и не менял порядок модалок в стеке при перерисовках
   const cb = useRef(onClose);
   cb.current = onClose;
+  const paste = useRef(onPaste);
+  paste.current = onPaste;
 
   useEffect(() => {
     const id = Symbol("modal");
@@ -35,12 +37,17 @@ function useModalBehavior(onClose: () => void) {
       }
     };
     window.addEventListener("keydown", onKey, true);
+    const handlePaste = (event: ClipboardEvent) => {
+      if (modalStack[modalStack.length - 1] === id) paste.current?.(event);
+    };
+    window.addEventListener("paste", handlePaste, true);
 
     return () => {
       modalStack = modalStack.filter((x) => x !== id);
       lockCount = Math.max(0, lockCount - 1);
       if (lockCount === 0) document.body.style.overflow = "";
       window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("paste", handlePaste, true);
     };
   }, []);
 }
@@ -57,6 +64,7 @@ interface ModalProps {
   subtitle?: string;
   onClose: () => void;
   onSave?: () => void;
+  onPaste?: (event: ClipboardEvent) => void;
   saveLabel?: string;
   busy?: boolean;
   size?: keyof typeof sizes;
@@ -70,13 +78,14 @@ export function EditorModal({
   subtitle,
   onClose,
   onSave,
+  onPaste,
   saveLabel = "Сохранить",
   busy = false,
   size = "lg",
   children,
   extra,
 }: ModalProps) {
-  useModalBehavior(onClose);
+  useModalBehavior(onClose, onPaste);
   const titleId = useId();
   // z-index фиксируется в момент открытия: вложенные модалки всегда выше родительских
   const [z] = useState(() => 60 + modalStack.length);

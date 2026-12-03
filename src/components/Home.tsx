@@ -23,6 +23,7 @@ import { useConfirm } from "./editor/EditorModal";
 import {
   HeroEditor,
   HowtoEditor,
+  MockEditor,
   PhilosophyEditor,
   SectionEditor,
   TickerEditor,
@@ -49,9 +50,11 @@ export default function Home({ read, onNavigate, onSearch, onAddSection }: Props
 
   const [editing, setEditing] = useState<null | "hero" | "ticker" | "howto" | "philosophy">(null);
   const [editingSection, setEditingSection] = useState<string | null>(null);
+  const [editingMock, setEditingMock] = useState<string | null>(null);
 
   // макет на первом экране: если «Рабочий стол» удалён — берём первый доступный
-  const heroMock = mocks.desktop ?? Object.values(mocks)[0];
+  const heroMockKey = mocks.desktop ? "desktop" : Object.keys(mocks)[0];
+  const heroMock = mocks[heroMockKey];
 
   const totalBlocks = sections.reduce((a, s) => a + s.blocks.length, 0);
   const totalSteps = sections.reduce(
@@ -184,6 +187,11 @@ export default function Home({ read, onNavigate, onSearch, onAddSection }: Props
               transition={{ duration: 0.8, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
               className={`hidden lg:block ${home.heroMock && heroMock ? "" : "hidden"}`}
             >
+              {editMode && heroMock && (
+                <div className="relative z-10 mb-2 flex justify-end">
+                  <EditBar label="Окно 1С" onEdit={() => setEditingMock(heroMockKey)} />
+                </div>
+              )}
               <div className="animate-floaty">
                 {heroMock && <MockWindow spec={heroMock} float />}
               </div>
@@ -460,6 +468,7 @@ export default function Home({ read, onNavigate, onSearch, onAddSection }: Props
           }}
         />
       )}
+      {editMode && editingMock && <MockEditor mockKey={editingMock} onClose={() => setEditingMock(null)} />}
     </div>
   );
 }

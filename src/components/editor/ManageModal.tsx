@@ -9,6 +9,7 @@ import {
   Database,
 } from "lucide-react";
 import { readGuideContent } from "../../store/contentSchema";
+import { makeGuideBackup } from "../../store/remote";
 import { useApp } from "../../store/app";
 import { ops } from "../../store/ops";
 import { EditorModal, useConfirm } from "./EditorModal";
@@ -41,6 +42,7 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
   const [paste, setPaste] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [legacyBackup] = useState(readLegacyBackup);
 
   const blocks = content.sections.reduce((a, s) => a + s.blocks.length, 0);
@@ -49,8 +51,6 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
     0
   );
   const unused = ops.unusedMocks(content);
-
-  const json = () => JSON.stringify(content, null, 2);
 
   const applyImport = (raw: string) => {
     try {
@@ -70,13 +70,27 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
     reader.readAsText(f);
   };
 
-  const copy = async () => {
+  const exportJSON = async (copy: boolean) => {
+    if (exporting) return;
+    setError(null);
+    setExporting(true);
     try {
-      await navigator.clipboard.writeText(json());
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setError("Браузер не дал доступ к буферу обмена. Используйте «Скачать JSON».");
+      const json = JSON.stringify(await makeGuideBackup(content), null, 2);
+      if (copy) {
+        await navigator.clipboard.writeText(json);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } else {
+        download("dekanat-prof-content.json", json);
+      }
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === "NotAllowedError") {
+        setError("Браузер не дал доступ к буферу обмена. Используйте «Скачать JSON».");
+      } else {
+        setError("Не удалось экспортировать копию со скриншотами. Проверьте подключение и повторите.");
+      }
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -102,10 +116,11 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
   };
 
   const btn =
-    "flex items-center justify-center gap-2 rounded-xl border border-ink/15 bg-card px-4 py-3 text-[13px] font-semibold text-ink transition-colors hover:border-ink/30";
+    "flex items-center justify-center gap-2 rounded-xl border border-ink/15 bg-card px-4 py-3 text-[13px] font-semibold text-ink transition-colors hover:border-ink/30 disabled:opacity-60";
 
   return (
-    <EditorModal title="Управление содержанием" subtitle="Экспорт, импорт и сброс" onClose={onClose}>
+    <EditorModal title="Управление содержанием" subtitle="Экспорт, импорт и сброс"
+      onClose={() => { if (!exporting) onClose(); }} busy={exporting}>
       {/* status */}
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-panel px-4 py-3.5 text-white">
         <Database size={16} className="text-brand" />
@@ -143,18 +158,19 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
           Экспорт
         </div>
         <p className="mb-3 text-[12.5px] leading-relaxed text-ink/60">
-          Скачайте копию текстов, макетов и оформления. Её можно загрузить обратно через это окно.
+          Скачайте копию текстов, макетов, оформления и скриншотов. Её можно загрузить обратно через это окно.
         </p>
         <div className="grid gap-2.5 sm:grid-cols-2">
-          <button type="button" className={btn} onClick={() => download("dekanat-prof-content.json", json())}>
+          <button type="button" className={btn} onClick={() => exportJSON(false)} disabled={exporting}>
             <Download size={15} />
             Скачать JSON
           </button>
-          <button type="button" className={btn} onClick={copy}>
+          <button type="button" className={btn} onClick={() => exportJSON(true)} disabled={exporting}>
             {copied ? <Check size={15} className="text-green-600" /> : <Copy size={15} />}
             {copied ? "Скопировано" : "Скопировать в буфер"}
           </button>
         </div>
+        {exporting && <p role="status" className="mt-2 text-sm text-ink/65">Собираем резервную копию…</p>}
       </div>
 
       {/* import */}
@@ -163,12 +179,12 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
           Импорт
         </div>
         <input ref={fileRef} type="file" accept=".json,application/json" onChange={onFile} className="hidden" />
-        <button type="button" className={`${btn} w-full`} onClick={() => fileRef.current?.click()}>
+        <button type="button" className={`${btn} w-full`} onClick={() => fileRef.current?.click()} disabled={exporting}>
           <Upload size={15} />
           Загрузить JSON-файл
         </button>
         {legacyBackup && (
-          <button type="button" className={`${btn} mt-2 w-full`} onClick={() => applyImport(legacyBackup)}>
+          <button type="button" className={`${btn} mt-2 w-full`} onClick={() => applyImport(legacyBackup)} disabled={exporting}>
             Загрузить сохранение из старой версии
           </button>
         )}
@@ -179,6 +195,7 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
           {paste.trim() && (
             <button
               type="button"
+              disabled={exporting}
               onClick={() => applyImport(paste)}
               className="mt-2 rounded-xl bg-panel px-4 py-2.5 text-[12.5px] font-bold text-white transition-colors hover:bg-panel-3"
             >
@@ -186,7 +203,7 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
             </button>
           )}
         </div>
-        {error && <p className="mt-2 text-[12.5px] font-semibold text-red-600">{error}</p>}
+        {error && <p role="alert" className="mt-2 text-[12.5px] font-semibold text-red-600">{error}</p>}
       </div>
 
       {/* service */}
@@ -195,6 +212,7 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={cleanup}
+            disabled={exporting}
             className="flex items-center gap-2 rounded-xl border border-ink/15 px-3.5 py-2.5 text-[12.5px] font-semibold text-ink/70 transition-colors hover:bg-white"
           >
             <Sparkles size={14} />
@@ -204,7 +222,7 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={doReset}
-          disabled={!hasChanges}
+          disabled={!hasChanges || exporting}
           className="flex items-center gap-2 rounded-xl border border-red-200 px-3.5 py-2.5 text-[12.5px] font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
         >
           <RotateCcw size={14} />

@@ -61,4 +61,40 @@ begin
 end;
 $$;
 
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'guide-screenshots',
+  'guide-screenshots',
+  true,
+  5242880,
+  array['image/png', 'image/jpeg', 'image/webp']
+)
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "The guide owner uploads screenshots" on storage.objects;
+create policy "The guide owner uploads screenshots" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'guide-screenshots'
+    and name ~ '^[0-9a-f]{64}[.](png|jpg|webp)$'
+    and exists (
+      select 1 from public.guide_publication as guide
+      where guide.id = 1 and guide.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "The guide owner checks uploaded screenshots" on storage.objects;
+create policy "The guide owner checks uploaded screenshots" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'guide-screenshots'
+    and exists (
+      select 1 from public.guide_publication as guide
+      where guide.id = 1 and guide.owner_id = (select auth.uid())
+    )
+  );
+
 commit;

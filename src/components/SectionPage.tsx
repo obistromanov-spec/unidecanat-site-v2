@@ -226,7 +226,7 @@ export default function SectionPage({ section, read, onNavigate, onToggleRead, a
                               className="absolute right-2 top-2 z-10 flex items-center gap-1.5 rounded-xl bg-panel px-2.5 py-1.5 text-[11px] font-bold text-brand shadow-lift transition-colors hover:bg-panel-3"
                             >
                               <Pencil size={11} />
-                              Макет
+                              {mocks[step.mock].screenshot ? "Скриншот" : "Макет"}
                             </button>
                           )}
                         </div>

@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
-import { defaultContent, type ContentData } from "../data/content";
+import { defaultContent, type ContentData, type Screenshot } from "../data/content";
 import { readGuideContent } from "./contentSchema";
+import { encodeScreenshot, mapScreenshots, screenshotBucket, screenshotUpload } from "./screenshots";
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim() ?? "";
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
@@ -8,7 +9,8 @@ export const cloudConfigured =
   /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) && /^sb_publishable_[\w-]+$/.test(key);
 
 function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const timeout = AbortSignal.timeout(8000);
+  const address = input instanceof Request ? input.url : String(input);
+  const timeout = AbortSignal.timeout(address.includes("/storage/v1/") ? 60_000 : 8000);
   const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
   return fetch(input, { ...init, signal, cache: "no-store" });
 }
@@ -25,6 +27,23 @@ const editor = cloudConfigured ? createClient(url, key, {
 
 const table = "guide_publication";
 const fields = "owner_id, revision, content";
+const conflict = "Общая версия уже изменилась. Скачайте копию черновика, завершите редактирование и войдите снова.";
+
+export function screenshotSource(screenshot: Screenshot): string | undefined {
+  if ("dataUrl" in screenshot) return screenshot.dataUrl;
+  return reader?.storage.from(screenshotBucket).getPublicUrl(screenshot.path).data.publicUrl;
+}
+
+export async function makeGuideBackup(content: ContentData): Promise<ContentData> {
+  return mapScreenshots(content, async (screenshot) => {
+    if ("dataUrl" in screenshot) return screenshot;
+    const source = screenshotSource(screenshot);
+    if (!source) throw new Error("Скриншоты доступны через настроенный проект Supabase.");
+    const response = await fetchWithTimeout(source);
+    if (!response.ok) throw new Error("Не удалось скачать скриншот для резервной копии.");
+    return encodeScreenshot(await response.blob());
+  });
+}
 
 export interface Publication {
   ownerId: string;
@@ -83,8 +102,33 @@ export async function writePublication(base: Publication, content: ContentData):
     throw new Error("Сеанс истёк. Скачайте черновик через «Экспорт / импорт» и войдите снова.");
   }
 
+  const draft = readGuideContent(content);
+  const hasNewScreenshots = Object.values(draft.mocks)
+    .some(({ screenshot }) => screenshot && "dataUrl" in screenshot);
+  if (hasNewScreenshots && (await readPublication()).revision !== base.revision) {
+    throw new Error(conflict);
+  }
+  const storage = editor.storage.from(screenshotBucket);
+  const publication = await mapScreenshots(draft, async (screenshot) => {
+    if ("path" in screenshot) return screenshot;
+    const { path, bytes, type } = await screenshotUpload(screenshot.dataUrl);
+    const { error } = await storage.upload(path, bytes, {
+      contentType: type,
+      cacheControl: "31536000",
+      upsert: false,
+    });
+    if (error) {
+      // Одинаковое содержимое получает одинаковое имя при повторной публикации.
+      const alreadyStored = await storage.exists(path).then(({ data }) => data).catch(() => false);
+      if (!alreadyStored) {
+        throw new Error("Не удалось загрузить скриншот. Проверьте подключение и настройку Storage по методичке.");
+      }
+    }
+    return { path };
+  });
+
   const { data, error } = await editor.from(table)
-    .update({ content: readGuideContent(content) })
+    .update({ content: publication })
     .eq("id", 1)
     .eq("revision", base.revision)
     .select(fields)
@@ -93,7 +137,7 @@ export async function writePublication(base: Publication, content: ContentData):
     throw new Error("Не удалось подтвердить публикацию. Черновик открыт в редакторе. Проверьте подключение и попробуйте снова.");
   }
   if (!data) {
-    throw new Error("Общая версия уже изменилась. Скачайте копию черновика, завершите редактирование и войдите снова.");
+    throw new Error(conflict);
   }
   return fromRow(data);
 }

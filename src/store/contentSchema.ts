@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defaultContent, type ContentData } from "../data/content";
+import { maxScreenshotDataLength, screenshotDataPattern, screenshotPathPattern } from "./screenshots";
 
 const text = z.string();
 const lines = z.array(text);
@@ -27,6 +28,10 @@ const mock = z.object({
   kind: z.enum(["desktop", "list", "form", "report"]),
   title: text,
   caption: text,
+  screenshot: z.union([
+    z.strictObject({ path: text.regex(screenshotPathPattern) }),
+    z.strictObject({ dataUrl: text.max(maxScreenshotDataLength).regex(screenshotDataPattern) }),
+  ]).optional(),
   sections: lines.optional(),
   links: z.array(z.object({ icon: text, label: text, badge: text.optional() })).optional(),
   toolbar: z.array(z.object({ icon: text, label: text, accent: z.boolean().optional() })).optional(),

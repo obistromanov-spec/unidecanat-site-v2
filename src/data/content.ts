@@ -27,10 +27,13 @@ export interface MockLink {
   badge?: string;
 }
 
+export type Screenshot = { dataUrl: string } | { path: string };
+
 export interface MockSpec {
   kind: "desktop" | "list" | "form" | "report";
   title: string;
   caption: string;
+  screenshot?: Screenshot;
   sections?: string[];
   links?: MockLink[];
   toolbar?: MockToolbarItem[];
@@ -1598,8 +1601,8 @@ export const defaultDeploy: DeploySection[] = [
         text: "В проекте Supabase откройте Authentication > Users > Add user. Задайте почту и пароль редактора, подтвердите пользователя и скопируйте User UID.",
       },
       {
-        title: "Настройте общую версию",
-        text: "Скопируйте supabase/setup.sql в SQL Editor. Замените OWNER_USER_UID на скопированный UID и выполните запрос. Отключите регистрацию новых пользователей в настройках Authentication.",
+        title: "Настройте общую версию и скриншоты",
+        text: "Скопируйте supabase/setup.sql в SQL Editor. Замените OWNER_USER_UID на скопированный UID и выполните запрос. Для обновления старой версии выполните новый файл с прежним UID.",
       },
     ],
   },
@@ -1632,6 +1635,10 @@ export const defaultDeploy: DeploySection[] = [
       {
         title: "Опубликуйте черновик",
         text: "После правок нажмите «Опубликовать и выйти». Посетители увидят обновление при открытии страницы или при ближайшей проверке на уже открытой странице.",
+      },
+      {
+        title: "Добавьте скриншот 1С",
+        text: "Откройте «Макет» в шаге. Вставьте снимок через Ctrl+V или выберите PNG, JPG или WebP до 5 МБ. Сохраните макет и опубликуйте черновик.",
       },
       {
         title: "Скачайте резервную копию",

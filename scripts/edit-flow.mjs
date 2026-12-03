@@ -66,6 +66,8 @@ const tokenPayload = { sub: owner.id, exp: Math.floor(Date.now() / 1000) + 3600,
 const jwt = [JSON.stringify({ alg: "HS256" }), JSON.stringify(tokenPayload), "test"]
   .map((part) => Buffer.from(part).toString("base64url")).join(".");
 let row = { owner_id: owner.id, revision: 0, content: null };
+const screenshots = new Map();
+let failUpload = false;
 let failPublish = false;
 let signOuts = 0;
 const jsonResponse = (value, status = 200) =>
@@ -85,6 +87,22 @@ globalThis.fetch = async (input, init = {}) => {
     signOuts++;
     return new Response(null, { status: 204 });
   }
+  const asset = url.pathname.match(/^\/storage\/v1\/object\/(info\/)?guide-screenshots\/(.+)$/);
+  if (asset) {
+    const [, info, path] = asset;
+    if (new Headers(init.headers).get("authorization") !== "Bearer " + jwt) {
+      return jsonResponse({ message: "Unauthorized" }, 401);
+    }
+    if (info) {
+      return screenshots.has(path)
+        ? jsonResponse({ name: path })
+        : jsonResponse({ code: "NoSuchKey", message: "Not found" }, 404);
+    }
+    if (failUpload) return jsonResponse({ message: "Service unavailable" }, 503);
+    if (screenshots.has(path)) return jsonResponse({ code: "ResourceAlreadyExists", message: "Duplicate" }, 409);
+    screenshots.set(path, new Uint8Array(init.body));
+    return jsonResponse({ Key: "guide-screenshots/" + path });
+  }
   if (url.pathname === "/rest/v1/guide_publication") {
     if (init.method === "PATCH") {
       if (new Headers(init.headers).get("authorization") !== "Bearer " + jwt) {
@@ -92,7 +110,11 @@ globalThis.fetch = async (input, init = {}) => {
       }
       if (failPublish) return jsonResponse({ message: "Service unavailable" }, 503);
       if (url.searchParams.get("revision") !== "eq." + row.revision) return jsonResponse([]);
-      row = { ...row, revision: row.revision + 1, content: JSON.parse(init.body).content };
+      const { content } = JSON.parse(init.body);
+      if (Object.values(content.mocks).some(({ screenshot }) => screenshot && !screenshots.has(screenshot.path))) {
+        return jsonResponse({ message: "Image must be uploaded first" }, 400);
+      }
+      row = { ...row, revision: row.revision + 1, content };
     } else {
       const after = url.searchParams.get("revision");
       if (after && row.revision <= Number(after.slice(3))) return jsonResponse([]);
@@ -138,8 +160,8 @@ async function click(el) {
 }
 /** Переждать анимацию смены страницы. */
 const wait = (ms = 500) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
-let snapshot;
-const saved = () => snapshot;
+let app;
+const saved = () => app.content;
 const pressCombo = (key = "E") =>
   act(async () => {
     w.dispatchEvent(new w.KeyboardEvent("keydown", { key, ctrlKey: true, shiftKey: true, bubbles: true }));
@@ -170,7 +192,7 @@ try {
   const { AppProvider, useApp } = await vite.ssrLoadModule("/src/store/app.tsx");
   const { ConfirmProvider } = await vite.ssrLoadModule("/src/components/editor/EditorModal.tsx");
   const Probe = () => {
-    snapshot = useApp().content;
+    app = useApp();
     return null;
   };
   root = createRoot(document.getElementById("root"));
@@ -359,16 +381,35 @@ try {
   check("Бегущая строка скрыта на странице", !document.querySelector(".animate-marquee"));
 
   // Ошибка сети оставляет черновик открытым. Успешная публикация завершает сеанс.
-  check("До публикации правки не ушли в общее содержание", row.content === null);
+  const dataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0c0AAAAASUVORK5CYII=";
+  await act(async () => app.update((draft) => { draft.mocks.orderForm.screenshot = { dataUrl }; }));
+  check("До публикации скриншот остался в черновике", row.content === null && screenshots.size === 0);
+
+  const publishDraft = async () => {
+    await click(btn("Опубликовать и выйти"));
+    const deadline = Date.now() + 5000;
+    while (app.publishing && Date.now() < deadline) await wait(25);
+    if (app.publishing) throw new Error("Публикация не завершилась");
+  };
+  failUpload = true;
+  await publishDraft();
+  check("Ошибка загрузки скриншота сохранила черновик",
+    row.content === null && saved().mocks.orderForm.screenshot.dataUrl === dataUrl
+    && document.body.textContent.includes("Не удалось загрузить скриншот"));
+
+  failUpload = false;
   failPublish = true;
-  await click(btn("Опубликовать и выйти"));
+  await publishDraft();
   check("После ошибки публикации черновик остался", row.content === null && saved().theme.name === "Кобальт");
   check("Ошибка видна редактору", document.body.textContent.includes("Не удалось подтвердить публикацию"));
 
   failPublish = false;
-  await click(btn("Опубликовать и выйти"));
+  await publishDraft();
   check("Тема и настройки главной опубликованы одной версией",
     row.revision === 1 && row.content.theme.name === "Кобальт" && row.content.home.ticker === false);
+  const image = row.content.mocks.orderForm.screenshot;
+  check("Повторная публикация использовала уже загруженный файл",
+    screenshots.size === 1 && screenshots.has(image.path) && !("dataUrl" in image));
   check("Публикация завершила сеанс", signOuts === 1 && !btn("Оформление") && !btn("Опубликовать и выйти"));
 
   await pressCombo();
